@@ -129,16 +129,12 @@ const image = new URL("/og.png", Astro.site);
       });
     </script>
     <style>
-      footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; max-width: 640px; margin: 0 auto; padding: 48px 24px 64px; font-size: 14px; color: var(--dim); }
-      nav { display: flex; align-items: center; gap: 20px; }
+      /* The line sits above the links: side by side in a 640px column, the line wrapped into two cramped rows. */
+      footer { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; max-width: 640px; margin: 0 auto; padding: 48px 24px 64px; font-size: 14px; color: var(--dim); }
+      nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
       nav .theme { margin-left: -6px; }
       footer a { color: var(--dim); transition: color 150ms; }
       footer a:hover { color: var(--fg); }
-      /* On a phone the line and the links stack, and the links wrap rather than run off the edge. */
-      @media (max-width: 600px) {
-        footer { flex-direction: column; align-items: flex-start; }
-        footer nav { flex-wrap: wrap; gap: 12px 20px; }
-      }
     </style>
     <CommandMenu />
     <AskAI />
