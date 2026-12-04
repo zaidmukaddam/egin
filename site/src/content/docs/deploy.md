@@ -70,7 +70,15 @@ A turn is one step of the run: one `egin step`, which makes the turn's model cal
 
 The run's state is the conversation, saved after every step, and any function instance can run the next step. A step whose instance died runs again from where it began, so it repeats any tool call it had already made.
 
-Add the Workflow SDK to your app as its [getting started guide](https://workflow-sdk.dev/docs/getting-started) shows for your framework, then:
+A Next.js app set up with `withEgin`, as the `web` template is, runs this way on Vercel by itself. Install the Workflow SDK, set your model provider's key in the Vercel project, and deploy:
+
+```bash
+npm i workflow
+```
+
+A build on Vercel then adds Workflow to the app, points the `/egin/*` route at Workflow runs, and ships the agent folder and egin's Linux x64 binary in the functions that run it. Nothing else is needed: no `EGIN_URL` or `EGIN_TOKEN`, and Vercel Workflow signs in with the deployment's own token. Set `EGIN_URL` to use a container instead, or `EGIN_RUNTIME` to `workflow` or `serve` to choose outright. A project whose functions run on arm64 sets `EGIN_BIN` to an arm64 binary.
+
+For other frameworks, add the Workflow SDK to your app as its [getting started guide](https://workflow-sdk.dev/docs/getting-started) shows for your framework, then:
 
 ```bash
 npm i egin-ts workflow
@@ -115,14 +123,14 @@ In development the same code runs on the Workflow SDK's local world, which keeps
 
 ## Vercel, with the agent in a container
 
-A Next.js app made with `--template web`, or set up as in [Frontends](/docs/frontends), deploys as is. Set two environment variables in the Vercel project:
+To run the agent in a container instead, as `egin serve` with everything it supports, a Next.js app made with `--template web`, or set up as in [Frontends](/docs/frontends), needs two environment variables in the Vercel project:
 
 | Variable | Value |
 |---|---|
 | `EGIN_URL` | The container's URL, such as `https://agent.example.com` |
 | `EGIN_TOKEN` | The token the container was started with |
 
-With `EGIN_URL` set, `withEgin` starts no local server, and the `/egin/*` route handler forwards each call to the container with the token. The browser only ever talks to your app. Vercel doesn't use the app's `agent/` folder: deploy the same folder to the container.
+With `EGIN_URL` set, `withEgin` starts no local server and doesn't switch to Workflow, and the `/egin/*` route handler forwards each call to the container with the token. The browser only ever talks to your app. Vercel doesn't use the app's `agent/` folder: deploy the same folder to the container.
 
 ## Cloudflare Workers
 

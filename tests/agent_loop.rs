@@ -35,6 +35,23 @@ async fn loader_reads_the_folder_layout() {
 }
 
 #[tokio::test]
+async fn a_tool_script_knows_whose_session_called_it() {
+    let both = json!({});
+    let f = fx(vec![call(&[("c1", "whoami", both.clone()), ("c2", "charge", both)]), say("ok")], Approve::Auto).await;
+    let script = "#!/bin/sh\n# description: {d}\n# safe: true\n{extra}cat > /dev/null\necho \"$EGIN_SESSION $EGIN_USER\"\n";
+    f.write("tools/whoami.sh", &script.replace("{d}", "Who called.").replace("{extra}", ""), true);
+    // A durable tool also gets its journal, alongside the two.
+    f.write("tools/charge.sh", &script.replace("{d}", "Charge.").replace("{extra}", "# durable: true\n"), true);
+    let a = f.agent("");
+    let sid = run::new_session(&f.app, &a).unwrap();
+    f.app.store.set_owner(&sid, "user-42").unwrap();
+    run::send(&f.app, &sid, "go").unwrap();
+    run::run_session(f.app.clone(), a.clone(), sid.clone()).await.unwrap();
+    let want = format!("{sid} user-42\n");
+    assert_eq!(f.tool_outputs(&sid), [want.clone(), want]);
+}
+
+#[tokio::test]
 async fn a_tool_can_be_one_script_that_describes_itself() {
     let f = fx(vec![call(&[("c1", "shout", json!({"text": "hi"}))]), say("ok")], Approve::Auto).await;
     // Saved without the executable bit, as an editor would: loading sets it.

@@ -2,6 +2,18 @@
 
 Every release of the `egin` binary and the `egin-ts` npm package, newest first.
 
+## 0.1.7
+
+December 4, 2026
+
+- Deploy a Next.js app with `withEgin` to Vercel and the agent just works. You no longer host `egin serve` somewhere else: on Vercel, each chat runs as a Vercel Workflow inside your app. Add the `workflow` package (the web template now has it) and your model provider's API key. Before, the agent's routes returned a 500 on Vercel.
+  - Still want your own `egin serve`? Set `EGIN_URL` and it's used instead.
+  - On Vercel, chat works, but file uploads, the traces page and the effort picker don't yet.
+- The Workflow adapter finds egin's binary when a deployment bundles the package's code. It failed with ENOENT before.
+- `createHandler({ user, prefix })` in `egin-ts/next` gives each signed-in user their own sessions.
+- Tool scripts in `tools/` can see who called them: `EGIN_USER` (the session's owner) and `EGIN_SESSION` (its id) are set in their environment.
+- MCP connections can send the same two values as headers: write `${EGIN_USER}` or `${EGIN_SESSION}` in a connection's `headers`.
+
 ## 0.1.6
 
 November 26, 2026

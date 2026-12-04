@@ -3,7 +3,9 @@
 //! or
 //!   url = "https://host/mcp"              (streamable HTTP) plus optional headers
 //! A server that signs in with OAuth takes `auth = "oauth"` and `egin connect <name>` (see oauth.rs).
-//! `${VAR}` in env and header values reads the host environment. Tools appear to the
+//! `${VAR}` in env and header values reads the host environment, except `${EGIN_USER}` and
+//! `${EGIN_SESSION}` in headers: those are filled in on each tool call with the calling session's
+//! owner (its `X-Egin-User`) and id, so a server can bill or limit per user. Tools appear to the
 //! model as `<connection>__<tool>`; list read-only ones in `safe = [...]` to skip approval.
 
 use crate::{agent::Agent, App};
@@ -71,12 +73,21 @@ enum Transport {
 }
 
 /// POST one message, with the OAuth token when there is one; a 401 refreshes it and retries once.
-async fn post(app: &App, url: &str, headers: &[(String, String)], session: &Option<String>, oauth: &Option<PathBuf>, msg: &Value) -> Result<reqwest::Response> {
+/// `caller` is the calling session's (owner, id) for `${EGIN_USER}` and `${EGIN_SESSION}`; empty outside a tool call.
+async fn post(
+    app: &App,
+    url: &str,
+    headers: &[(String, String)],
+    session: &Option<String>,
+    oauth: &Option<PathBuf>,
+    msg: &Value,
+    caller: (&str, &str),
+) -> Result<reqwest::Response> {
     let mut refused = false;
     loop {
         let mut r = app.http.post(url).json(msg).header("accept", "application/json, text/event-stream").timeout(Duration::from_secs(120));
         for (k, v) in headers {
-            r = r.header(k, v);
+            r = r.header(k, v.replace("${EGIN_USER}", caller.0).replace("${EGIN_SESSION}", caller.1));
         }
         if let Some(s) = session {
             r = r.header("mcp-session-id", s.as_str());
@@ -98,7 +109,7 @@ pub struct Client {
     pub tools: Vec<Value>,
 }
 
-/// `${VAR}` → host env value.
+/// `${VAR}` → host env value. `${EGIN_USER}` and `${EGIN_SESSION}` stay as they are, for `post` to fill in per call.
 pub fn expand(s: &str) -> String {
     let mut out = String::new();
     let mut rest = s;
@@ -106,7 +117,11 @@ pub fn expand(s: &str) -> String {
         out += &rest[..i];
         match rest[i..].find('}') {
             Some(j) => {
-                out += &std::env::var(&rest[i + 2..i + j]).unwrap_or_default();
+                let name = &rest[i + 2..i + j];
+                out += &match name {
+                    "EGIN_USER" | "EGIN_SESSION" => rest[i..=i + j].to_string(),
+                    _ => std::env::var(name).unwrap_or_default(),
+                };
                 rest = &rest[i + j + 1..];
             }
             None => {
@@ -166,13 +181,18 @@ impl Client {
                 stdin.write_all(format!("{msg}\n").as_bytes()).await?;
             }
             Transport::Http { url, headers, session, oauth } => {
-                post(app, url, headers, session, oauth, &msg).await?;
+                post(app, url, headers, session, oauth, &msg, ("", "")).await?;
             }
         }
         Ok(())
     }
 
     pub async fn request(&self, app: &App, method: &str, params: Value) -> Result<Value> {
+        self.request_as(app, method, params, ("", "")).await
+    }
+
+    /// A request on behalf of a session: `caller` is its (owner, id), sent where headers name them.
+    pub async fn request_as(&self, app: &App, method: &str, params: Value, caller: (&str, &str)) -> Result<Value> {
         let mut g = self.t.lock().await;
         g.1 += 1;
         let id = g.1;
@@ -193,7 +213,7 @@ impl Client {
                 tokio::time::timeout(Duration::from_secs(120), wait).await.map_err(|_| anyhow!("MCP request timed out"))??
             }
             Transport::Http { url, headers, session, oauth } => {
-                let resp = post(app, url, headers, session, oauth, &msg).await?;
+                let resp = post(app, url, headers, session, oauth, &msg, caller).await?;
                 if let Some(s) = resp.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()) {
                     *session = Some(s.to_string());
                 }
@@ -348,11 +368,12 @@ pub fn is_safe(agent: &Agent, name: &str) -> bool {
 }
 
 /// Run `<connection>__<tool>`; None when the name is not an MCP tool.
-pub async fn call(app: &App, agent: &Agent, name: &str, args: &Value) -> Option<String> {
+pub async fn call(app: &App, agent: &Agent, sid: &str, name: &str, args: &Value) -> Option<String> {
     let (conn, tool) = name.split_once("__")?;
     agent.connections.iter().find(|c| c.name == conn)?;
     let client = clients(app, agent).await.into_iter().find(|(n, _)| n == conn)?.1;
-    Some(match client.request(app, "tools/call", json!({"name": tool, "arguments": args})).await {
+    let owner = app.store.owner(sid).ok().flatten().flatten().unwrap_or_default();
+    Some(match client.request_as(app, "tools/call", json!({"name": tool, "arguments": args}), (&owner, sid)).await {
         Err(e) => format!("error: {e:#}"),
         Ok(r) => {
             let text: Vec<String> =
@@ -365,4 +386,10 @@ pub async fn call(app: &App, agent: &Agent, name: &str, args: &Value) -> Option<
             }
         }
     })
+}
+
+#[test]
+fn caller_placeholders_survive_expansion_for_each_call_to_fill() {
+    assert_eq!(expand("Bearer ${EGIN_USER}/${EGIN_SESSION}"), "Bearer ${EGIN_USER}/${EGIN_SESSION}");
+    assert_eq!(expand("x${EGIN_TEST_SURELY_UNSET}y"), "xy");
 }

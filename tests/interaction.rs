@@ -351,6 +351,6 @@ async fn the_agent_is_an_mcp_server_other_agents_can_call() {
     let other = fx(vec![], Approve::Auto).await;
     other.write("connections/checker.toml", &format!("url = \"{base}/mcp\"\nheaders = {{ Authorization = \"Bearer t0ken\" }}\n"), false);
     let caller = other.agent("");
-    let out = egin::tools::mcp::call(&other.app, &caller, "checker__send_message", &json!({"message": "status?"})).await;
+    let out = egin::tools::mcp::call(&other.app, &caller, "s1", "checker__send_message", &json!({"message": "status?"})).await;
     assert_eq!(out.as_deref(), Some("from egin"));
 }

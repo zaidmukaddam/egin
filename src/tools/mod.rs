@@ -413,7 +413,7 @@ fn lines(s: String, args: &Value) -> String {
 
 async fn execute_text(app: &Arc<App>, agent: &Arc<Agent>, sid: &str, name: &str, args: &Value) -> String {
     if name.contains("__") {
-        if let Some(out) = mcp::call(app, agent, name, args).await {
+        if let Some(out) = mcp::call(app, agent, sid, name, args).await {
             return out;
         }
     }
@@ -426,7 +426,7 @@ async fn execute_text(app: &Arc<App>, agent: &Arc<Agent>, sid: &str, name: &str,
         if !mcp::exists(app, agent, target).await {
             return format!("error: no connected tool named {target:?}; find it with tool_search");
         }
-        return match mcp::call(app, agent, target, &input).await {
+        return match mcp::call(app, agent, sid, target, &input).await {
             Some(out) => out,
             None => format!("error: no connected tool named {target:?}; find it with tool_search"),
         };
@@ -545,14 +545,19 @@ async fn execute_text(app: &Arc<App>, agent: &Arc<Agent>, sid: &str, name: &str,
                     Some(dir) => format!("{dir}/{}", t.exe.file_name().unwrap().to_string_lossy()),
                     None => t.exe.to_string_lossy().into(),
                 };
-                let mut argv = vec![exe];
+                // The script learns whose session called it: the session's id, and its owner (the
+                // `X-Egin-User` it was started with, the same value as `${EGIN_USER}` in MCP headers).
+                // Passed as an `env` prefix on argv, so every sandbox kind hands them on.
+                let owner = app.store.owner(sid).ok().flatten().flatten().unwrap_or_default();
+                let mut argv = vec!["env".into(), format!("EGIN_SESSION={sid}"), format!("EGIN_USER={owner}")];
                 // A durable tool gets a journal file per call, kept in the sandbox's working folder,
                 // so a run again after a crash can skip the steps it already did.
                 if let (true, Ok(id)) = (t.durable, CALL_ID.try_with(Clone::clone)) {
                     let journal = format!("{}/.egin/steps/{}.jsonl", sandbox::workdir(agent), id.replace(|c: char| !c.is_ascii_alphanumeric(), "_"));
                     let mkdir = "mkdir -p \"$(dirname \"$EGIN_STEPS\")\" && exec \"$0\"";
-                    argv = vec!["env".into(), format!("EGIN_STEPS={journal}"), "sh".into(), "-c".into(), mkdir.into(), argv.remove(0)];
+                    argv.extend([format!("EGIN_STEPS={journal}"), "sh".into(), "-c".into(), mkdir.into()]);
                 }
+                argv.push(exe);
                 let input = Some(args.to_string().into_bytes());
                 let o = sandbox::exec(app, agent, sid, &argv, input, agent.cfg.bash_timeout).await;
                 let mut text = data_lines(app, sid, name, o.text);

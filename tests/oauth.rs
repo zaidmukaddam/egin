@@ -148,12 +148,12 @@ async fn connect_signs_in_and_the_mcp_client_uses_and_refreshes_the_token() {
     assert!(file.starts_with(agent.dir.join(".egin")), "tokens live in .egin/, not connections/");
 
     // The MCP client sends the token.
-    assert_eq!(egin::tools::mcp::call(&f.app, &agent, "remote__whoami", &json!({})).await.as_deref(), Some("token-1"));
+    assert_eq!(egin::tools::mcp::call(&f.app, &agent, "s1", "remote__whoami", &json!({})).await.as_deref(), Some("token-1"));
 
     // The server stops taking it: the 401 is answered by a refresh and one retry.
     fake.lock().unwrap().valid = "revoked".into();
     fake.lock().unwrap().issued = 1;
-    assert_eq!(egin::tools::mcp::call(&f.app, &agent, "remote__whoami", &json!({})).await.as_deref(), Some("token-2"));
+    assert_eq!(egin::tools::mcp::call(&f.app, &agent, "s1", "remote__whoami", &json!({})).await.as_deref(), Some("token-2"));
     assert_eq!(egin::tools::oauth::load(&file).unwrap().unwrap().access_token, "token-2", "the new token is stored");
 
     // A token about to expire is refreshed before it is sent.

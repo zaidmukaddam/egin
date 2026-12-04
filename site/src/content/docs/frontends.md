@@ -47,25 +47,24 @@ export { GET, POST, DELETE } from "egin-ts/next";
 
 `withEgin` makes `next dev` and `next start` run `egin serve` for the agent. The route handler forwards the browser's `/egin/*` calls to it. Your app's pages call `useAgent({ baseUrl: "/egin" })`.
 
-To use an agent hosted elsewhere, set `EGIN_URL` and `EGIN_TOKEN` in the app's environment. `withEgin` then starts nothing, and the route handler forwards there, adding the token on your server so it never reaches the page.
+On Vercel no process stays up to run `egin serve`, so there the same two files run each session as a Vercel Workflow run instead, in your app's own functions. Add the Workflow SDK with `npm i workflow`, set your model provider's key in the Vercel project, and deploy. See [Vercel, with nothing else to run](/docs/deploy#vercel-with-nothing-else-to-run) for what that way doesn't support yet.
 
-For per-user sessions, write the route with `createProxy` and say who is signed in:
+To use an agent hosted elsewhere, set `EGIN_URL` and `EGIN_TOKEN` in the app's environment. `withEgin` then starts nothing, on Vercel too, and the route handler forwards there, adding the token on your server so it never reaches the page.
+
+For per-user sessions, write the route with `createHandler` and say who is signed in:
 
 ```ts
 // app/egin/[...path]/route.ts
-import { createProxy } from "egin-ts/proxy";
+import { createHandler } from "egin-ts/next";
 
-const handler = createProxy({
-  // The server withEgin starts in development, or one hosted elsewhere.
-  target: process.env.EGIN_URL ?? "http://127.0.0.1:8787",
-  token: process.env.EGIN_TOKEN,
+const handler = createHandler({
   user: async () => (await auth())?.user?.id, // your own session check
 });
 
 export { handler as GET, handler as POST, handler as DELETE };
 ```
 
-Each user then reaches only their own sessions, and a request with no user is refused.
+Each user then reaches only their own sessions, and a request with no user is refused. `createHandler` takes the same `user` and `prefix` as `createProxy` from `egin-ts/proxy`, which works in any framework but only forwards to an `egin serve`.
 
 ## Build a chat
 

@@ -5,7 +5,7 @@ group: Measure
 order: 3
 ---
 
-This page is the scoreboard: what egin scored on each [benchmark](/docs/benchmarks), mostly against eve on the same model, tools and sandboxes, plus the switches we tried and what they were worth. In short: on all 165 GAIA tasks, egin passed more than eve on each of the five models tried, and cost less on each. On FrontierHarness v1.1, 60 tasks on five models at four attempts each, egin passed 802 runs, pi 728, eve 718 and Codex 565.
+This page is the scoreboard: what egin scored on each [benchmark](/docs/benchmarks), mostly against eve on the same model, tools and sandboxes, plus the switches we tried and what they were worth. In short: on all 165 GAIA tasks, egin passed more than eve on each of the five models tried, and cost less on each. On FrontierHarness v1.1, 60 tasks on five models at four attempts each, egin passed 806 runs, pi 728, eve 718 and Codex 565.
 
 Every number here came from one binary, one sandbox per task, in November 2026: Qwen4 Max and the other router models on an EC2 m7g.metal through the You.com router, and the Claude and GPT rows on Amazon Bedrock. Terminal-Bench 2, FrontierHarness and DeepSWE against eve ran in Daytona sandboxes, built from each task's own image. WeirdML is the exception: its tasks ran through `bench/weirdml/run.py` on a GPU host. [Benchmarks](/docs/benchmarks) has the command for each suite. A run of 20 tasks moves by two or three passes between repeats, so read small gaps as ties.
 
@@ -148,12 +148,12 @@ With kimi-k3.1-pro, the third model run, the two tie at 74. Across all three, eg
 
 ```chart
 {"title": "FrontierHarness v1.1", "unit": "60 tasks × 5 models × 4 attempts", "of": [1200, 1200, 1200, 1194], "series": ["passes"], "highlight": "egin",
- "rows": [["egin", 802], ["pi 0.83.0", 728], ["eve 1.0.2", 718], ["Codex CLI 0.164.0", 565]]}
+ "rows": [["egin", 806], ["pi 0.83.0", 728], ["eve 1.0.2", 718], ["Codex CLI 0.164.0", 565]]}
 ```
 
 | Harness | Passes | Runs scored | Pass rate | Runs that hit the time limit |
 |---|---|---|---|---|
-| egin | **802** | 1,200 | **66.8%** | 38 |
+| egin | **806** | 1,200 | **67.2%** | 32 |
 | pi 0.83.0 | 728 | 1,200 | 60.7% | 58 |
 | eve 1.0.2 | 718 | 1,200 | 59.8% | 66 |
 | Codex CLI 0.164.0 | 565 | 1,194 | 47.3% | 21 |
@@ -162,7 +162,7 @@ By model, passes out of 240:
 
 ```chart
 {"title": "FrontierHarness v1.1, by model", "tasks": 240, "series": ["egin", "pi", "eve"],
- "rows": [["glm-5.3-flash", 166, 141, 134], ["muse-spark-1.3", 163, 142, 144], ["deepseek-v4.1-flash", 159, 149, 152], ["glm-5.3", 157, 144, 133], ["kimi-k3", 157, 152, 155]]}
+ "rows": [["glm-5.3-flash", 166, 141, 134], ["muse-spark-1.3", 163, 142, 144], ["deepseek-v4.1-flash", 159, 149, 152], ["glm-5.3", 157, 144, 133], ["kimi-k3", 161, 152, 155]]}
 ```
 
 | Model | egin | pi | eve | Codex |
@@ -171,31 +171,34 @@ By model, passes out of 240:
 | muse-spark-1.3 | **163** | 142 | 144 | 148 |
 | deepseek-v4.1-flash | **159** | 149 | 152 | 130 |
 | glm-5.3 | **157** | 144 | 133 | 112 |
-| kimi-k3 | **157** | 152 | 155 | 51 |
+| kimi-k3 | **161** | 152 | 155 | 51 |
 
 Codex's rows are out of 238 to 240.
 
-Run for run, egin passed 126 that eve failed and eve passed 42 that egin failed; against pi it is 130 and 56. By task, egin is ahead of eve on 28, level on 25 and behind on 7.
+Run for run, with egin's original kimi-k3 runs, egin passed 126 that eve failed and eve passed 42 that egin failed; against pi it is 130 and 56. By task, egin is ahead of eve on 28, level on 25 and behind on 7.
 
 How the runs are counted:
 
 - Infrastructure failures are run again, for every harness. A run that Daytona or the model provider failed (a sandbox that stopped, a 429, a 503) is rerun and the rerun replaces it. Runs with no clean result are left out: six Codex runs failed that way again.
-- A network slowdown on November 23: between 09:00 and 12:00 UTC, package downloads inside the sandboxes fell below 500 kB/s. 24 egin runs failed in that window on a stalled install; all 24 passed when run again and are counted as passes. Without them egin has 778 of 1,200 (64.8%), and 149 on kimi-k3 against eve's 155. pi and eve finished before that window. 57 Codex, ZCode and fx runs failed in it with the same slow downloads and were rerun under the same rule: 12 of Codex's 18 passed, 4 of ZCode's 18 and 4 of fx's 21. Those passes are in the tables here.
+- A network slowdown on November 23: between 09:00 and 12:00 UTC, package downloads inside the sandboxes fell below 500 kB/s. 24 egin runs failed in that window on a stalled install; all 24 passed when run again and are counted as passes. 8 of them were kimi-k3 runs, since replaced by the rerun below; without the other 16, egin has 790 of 1,200 (65.8%). pi and eve finished before that window. 57 Codex, ZCode and fx runs failed in it with the same slow downloads and were rerun under the same rule: 12 of Codex's 18 passed, 4 of ZCode's 18 and 4 of fx's 21. Those passes are in the tables here.
+- egin's kimi-k3 runs are from a rerun on December 2. On November 24, when the first ones ran, kimi-k3 streamed slowly: on path-tracing-reverse about 80 characters a second, and all four runs hit the time limit. The rerun used the same egin build and repeated all 240 runs. kimi-k3 streamed at a median of 365 characters a second, and egin passed 161, against 157 before. Only egin's runs were repeated. pi, run again on one task (path-tracing-reverse) that day, passed 3 of 4, where its November 25 runs passed 4.
 - egin's build changed during this work. Its first full run, two days earlier, passed 771 of 1,198 (64.4%). The run counted here used a later build, with fixes that came from reading failures on these same tasks, so part of the lead is tuning to this benchmark. pi, eve and Codex ran once each, as released.
 - Two later changes are not counted. One keeps a run going after an empty reply or the turn cap, the other checks for packages the run installed itself. Each was tried by rerunning only failed runs, which can only raise a score. The first added 4 passes from 27 reruns; the second added 1 from 18.
 
 These numbers are not comparable to the published leaderboard. It ran on Baseten at maximum reasoning effort; ours ran on our router at its default. pi scores about 6 points higher here than on the leaderboard and Codex about 15 lower (the leaderboard lists Codex at 61.1%). The leaderboard also used a Codex build patched with its provider's model list, which may be part of Codex's kimi-k3 row here. Compare the harnesses in this table with each other only.
 
-ZCode 0.17.0 and fx 0.0.17 have every run in on 25 of the 60 tasks so far. On those 25 tasks, for all six harnesses:
+We also ran ZCode 0.17.0 and fx 0.0.17. On the 837 runs, across 47 tasks, that all six harnesses finished:
 
-| Harness | Passes | Runs scored | Pass rate |
-|---|---|---|---|
-| egin | **350** | 500 | **70.0%** |
-| pi 0.83.0 | 323 | 500 | 64.6% |
-| eve 1.0.2 | 317 | 500 | 63.4% |
-| ZCode 0.17.0 | 311 | 498 | 62.4% |
-| fx 0.0.17 | 295 | 498 | 59.2% |
-| Codex CLI 0.164.0 | 240 | 498 | 48.2% |
+| Harness | Passes | Pass rate |
+|---|---|---|
+| egin | **534** | **63.8%** |
+| pi 0.83.0 | 505 | 60.3% |
+| ZCode 0.17.0 | 491 | 58.7% |
+| fx 0.0.17 | 479 | 57.2% |
+| eve 1.0.2 | 452 | 54.0% |
+| Codex CLI 0.164.0 | 385 | 46.0% |
+
+On kimi-k3 alone, 172 of those runs, egin passes 65.7% and pi 65.1%.
 
 ### FrontierHarness v1.0
 

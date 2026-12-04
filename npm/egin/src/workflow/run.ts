@@ -78,8 +78,9 @@ export function locate(agent: AgentRef): Located {
   }
   const named = agent.bin?.replaceAll("{platform}", process.platform).replaceAll("{arch}", process.arch);
   // Built with join, not a literal path, so a deployment's file tracing does not pull every platform's binary in;
-  // deployments name theirs in `bin`.
-  const bin = named ?? process.env.EGIN_BIN ?? [path.dirname(fileURLToPath(import.meta.url)), "..", "..", "bin", `${process.platform}-${process.arch}`, "egin"].join(path.sep);
+  // deployments name theirs in `bin`. Normalized, because a bundled deployment has no dist/workflow folder for
+  // "dist/workflow/../.." to pass through: spawn then fails with ENOENT though the binary is there.
+  const bin = named ?? process.env.EGIN_BIN ?? path.normalize([path.dirname(fileURLToPath(import.meta.url)), "..", "..", "bin", `${process.platform}-${process.arch}`, "egin"].join(path.sep));
   // Middleware and tool scripts are often Node scripts, so this Node goes on PATH.
   const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${path.dirname(process.execPath)}:${process.env.PATH ?? ""}` };
   for (const [name, value] of Object.entries(agent.env ?? {})) {

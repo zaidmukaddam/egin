@@ -86,6 +86,15 @@ A tool runs in the session's [sandbox](/docs/sandboxing), so its language has to
 
 Inside the sandbox, `tools/` is at `/egin/tools`: mounted read-only in a microVM, copied in a cloud sandbox. With `sandbox = "local"`, tools run from the folder itself.
 
+Every call tells the script whose session it is, in every kind of sandbox:
+
+| Variable | Value |
+|---|---|
+| `EGIN_SESSION` | The id of the session that called the tool |
+| `EGIN_USER` | The session's owner: the `X-Egin-User` it was started with, or the `user` your [proxy](/docs/frontends#one-app-many-users) passed. Empty when the session has no owner |
+
+Use them to charge or rate-limit each call to the right person. `EGIN_USER` is the same value an MCP connection gets in `${EGIN_USER}`.
+
 A tool that isn't marked `safe` asks for approval before it runs, unless `approval = "never"` in `agent.toml`. To block some calls outright, use [middleware](/docs/middleware-and-hooks).
 
 ## Durable tools
